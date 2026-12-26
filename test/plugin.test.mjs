@@ -7,13 +7,15 @@ import { createHash } from "node:crypto";
 const bundle = await readFile(new URL("../docs/index.js", import.meta.url), "utf8");
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{"text":"你好"}' } }] }) })) {
+function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{"text":"你好"}' } }] }) }), storage = {}) {
     let hook;
     let removed = 0;
     let requests = 0;
     const alerts = [], toasts = [], copied = [], warnings = [], timers = new Map();
     const semanticText = { semantic: "TEXT_NORMAL" };
     let themeColor = "#f2f3f5";
+    let selectedState;
+    function FormRadioRow() {}
     function Row() {}
     const sheet = { openLazy() {}, hideActionSheet() {} };
     const findInReactTree = (tree, filter) => {
@@ -25,7 +27,6 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
             if (result) return result;
         }
     };
-    const storage = {};
     const plugin = vm.runInNewContext(`vendetta => {return ${bundle}\n}`, {
         AbortController,
         fetch: (...args) => { requests++; return fetchImpl(...args); },
@@ -35,7 +36,13 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
         metro: {
             findByProps: prop => prop === "openLazy" ? sheet : { ActionSheetRow: Row },
             common: {
-                React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children }, key: props?.key ?? null }) },
+                React: {
+                    createElement: (type, props, ...children) => ({ type, props: { ...props, children }, key: props?.key ?? null }),
+                    useState: initial => {
+                        selectedState ??= typeof initial === "function" ? initial() : initial;
+                        return [selectedState, value => { selectedState = value; }];
+                    }
+                },
                 ReactNative: { ScrollView() {}, Text() {} },
                 stylesheet: { createThemedStyleSheet: sheet => {
                     assert.equal(sheet.translation.color, semanticText);
@@ -54,6 +61,7 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
         } },
         utils: { findInReactTree },
         ui: {
+            components: { Forms: { FormRadioRow } },
             alerts: { showConfirmationAlert: options => alerts.push(options) },
             toasts: { showToast: text => toasts.push(text) },
             semanticColors: { TEXT_NORMAL: semanticText }
@@ -85,7 +93,56 @@ test("构建产物符合真实加载器的表达式格式，哈希一致", async
     const rt = runtime();
     assert.equal(typeof rt.plugin.onLoad, "function");
     assert.equal(typeof rt.plugin.onUnload, "function");
+    assert.equal(typeof rt.plugin.settings, "function");
     assert.equal(rt.requests, 0);
+});
+
+test("设置页默认 35B，选择三个模型分别生效并保留到重新加载", async () => {
+    const payloads = [];
+    const rt = runtime(async (_, options) => {
+        payloads.push(JSON.parse(options.body));
+        return { ok: true, json: async () => ({ choices: [{ message: { content: '{"text":"你好"}' } }] }) };
+    });
+    rt.storage.privacyAccepted = true;
+    rt.plugin.onLoad();
+    const models = ["Index-Translate-2B", "Index-Translate-9B", "Index-Translate-35B-A3B"];
+    let settings = rt.plugin.settings();
+    assert.equal(settings.props.children.length, 3);
+    assert.equal(settings.props.children[2].props.selected, true);
+    assert.equal(rt.requests, 0, "查看设置不能发送请求");
+    for (let i = 0; i < models.length; i++) {
+        settings.props.children[i].props.onPress();
+        settings = rt.plugin.settings();
+        assert.equal(rt.storage.model, models[i]);
+        assert.equal(settings.props.children[i].props.selected, true);
+        assert.equal(settings.props.children.filter(row => row.props.selected).length, 1);
+        const { tree } = await rt.menu();
+        tree.props.children[0].props.onPress();
+        await settle();
+        assert.equal(payloads.at(-1).model, models[i]);
+    }
+    settings.props.children[1].props.onPress();
+    rt.plugin.onUnload();
+    const reloaded = runtime(undefined, rt.storage);
+    assert.equal(reloaded.plugin.settings().props.children[1].props.selected, true);
+    assert.equal(reloaded.requests, 0);
+});
+
+test("旧存储中无效的模型回退 35B，保留隐私授权", async () => {
+    let model;
+    const rt = runtime(async (_, options) => {
+        model = JSON.parse(options.body).model;
+        return { ok: true, json: async () => ({ choices: [{ message: { content: '{"text":"你好"}' } }] }) };
+    }, { model: "removed-model", privacyAccepted: true });
+    assert.equal(rt.plugin.settings().props.children[2].props.selected, true);
+    rt.plugin.onLoad();
+    const { tree } = await rt.menu();
+    tree.props.children[0].props.onPress();
+    await settle();
+    assert.equal(model, "Index-Translate-35B-A3B");
+    assert.equal(rt.alerts.length, 1);
+    assert.equal(rt.storage.privacyAccepted, true);
+    rt.plugin.onUnload();
 });
 
 test("长按菜单加入中文按钮，只有同意后才联网，并可复制译文", async () => {

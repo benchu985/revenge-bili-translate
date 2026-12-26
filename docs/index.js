@@ -1,8 +1,10 @@
 (() => {
 const API_URL = "https://index-translate.bilibili.com/v1/chat/completions";
 const MODEL = "Index-Translate-35B-A3B";
+const MODELS = ["Index-Translate-2B", "Index-Translate-9B", MODEL];
 
-async function translate(text, { signal, fetchImpl = globalThis.fetch } = {}) {
+async function translate(text, { model = MODEL, signal, fetchImpl = globalThis.fetch } = {}) {
+    if (!MODELS.includes(model)) throw new Error("请选择支持的翻译模型。");
     if (typeof text !== "string" || !text.trim()) throw new Error("这条消息没有可翻译的文字。");
     if (text.length > 6000) throw new Error("消息超过 6000 字符，请先选取较短的内容。");
 
@@ -25,7 +27,7 @@ async function translate(text, { signal, fetchImpl = globalThis.fetch } = {}) {
         },
         signal,
         body: JSON.stringify({
-            model: MODEL,
+            model,
             messages: [{ role: "user", content: prompt }],
             temperature: 0,
             max_tokens: 4096,
@@ -73,6 +75,25 @@ function notify(message) {
     showToast(message);
 }
 
+function selectedModel() {
+    return MODELS.includes(plugin.storage.model) ? plugin.storage.model : MODEL;
+}
+
+function Settings() {
+    const [selected, setSelected] = React.useState(selectedModel);
+    const { FormRadioRow } = ui.components.Forms;
+    return React.createElement(ReactNative.ScrollView, null,
+        ...MODELS.map(model => React.createElement(FormRadioRow, {
+            key: model,
+            label: model,
+            selected: selected === model,
+            onPress: () => {
+                plugin.storage.model = model;
+                setSelected(model);
+            }
+        })));
+}
+
 function showResult(text) {
     showConfirmationAlert({
         title: "哔哩哔哩翻译 · 简体中文",
@@ -96,7 +117,7 @@ async function requestTranslation(message) {
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
     notify("正在使用哔哩哔哩翻译……");
     try {
-        const result = await translate(message.content, { signal: controller.signal });
+        const result = await translate(message.content, { model: selectedModel(), signal: controller.signal });
         if (enabled && !controller.signal.aborted) showResult(result);
     } catch (error) {
         if (enabled) {
@@ -169,6 +190,7 @@ function start() {
 }
 
 return {
+    settings: Settings,
     onLoad: start,
     onUnload() {
         enabled = false;

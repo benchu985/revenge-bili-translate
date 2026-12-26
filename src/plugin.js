@@ -1,4 +1,4 @@
-import { translate } from "./translate.js";
+import { MODEL, MODELS, translate } from "./translate.js";
 
 const { metro, patcher, ui, plugin, logger, utils } = vendetta;
 const { React, ReactNative, clipboard } = metro.common;
@@ -13,6 +13,25 @@ let activeRequest;
 
 function notify(message) {
     showToast(message);
+}
+
+function selectedModel() {
+    return MODELS.includes(plugin.storage.model) ? plugin.storage.model : MODEL;
+}
+
+function Settings() {
+    const [selected, setSelected] = React.useState(selectedModel);
+    const { FormRadioRow } = ui.components.Forms;
+    return React.createElement(ReactNative.ScrollView, null,
+        ...MODELS.map(model => React.createElement(FormRadioRow, {
+            key: model,
+            label: model,
+            selected: selected === model,
+            onPress: () => {
+                plugin.storage.model = model;
+                setSelected(model);
+            }
+        })));
 }
 
 function showResult(text) {
@@ -38,7 +57,7 @@ async function requestTranslation(message) {
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
     notify("正在使用哔哩哔哩翻译……");
     try {
-        const result = await translate(message.content, { signal: controller.signal });
+        const result = await translate(message.content, { model: selectedModel(), signal: controller.signal });
         if (enabled && !controller.signal.aborted) showResult(result);
     } catch (error) {
         if (enabled) {
@@ -111,6 +130,7 @@ function start() {
 }
 
 export default {
+    settings: Settings,
     onLoad: start,
     onUnload() {
         enabled = false;

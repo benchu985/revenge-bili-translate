@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { API_URL, MODEL, translate } from "../src/translate.js";
+import { API_URL, MODEL, MODELS, translate } from "../src/translate.js";
 
 const response = (text, extra = {}) => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ text }) }, ...extra }] }) });
 
@@ -21,6 +21,16 @@ test("发送官方格式，不发送账号信息，并还原受保护内容", as
         return response(source.text.replace("Hello", "你好"));
     } });
     assert.equal(result, original.replace("Hello", "你好"));
+});
+
+test("接受三个模型并把选择传给接口，拒绝未知模型", async () => {
+    for (const model of MODELS) {
+        assert.equal(await translate("Hello", { model, fetchImpl: async (_, options) => {
+            assert.equal(JSON.parse(options.body).model, model);
+            return response("你好");
+        } }), "你好");
+    }
+    await assert.rejects(translate("Hello", { model: "unsupported", fetchImpl: () => assert.fail("不应发送请求") }), /支持的翻译模型/);
 });
 
 test("占位符冲突时改用另一个前缀", async () => {

@@ -12,6 +12,16 @@ https://benchu985.github.io/revenge-bili-translate/
 
 首次翻译需要确认把这一条消息正文发送到哔哩哔哩。译文在本机弹窗显示，可以选择文字或点击“复制译文”。不会修改、发送或回复任何 Discord 消息。
 
+## 模型设置
+
+启用插件后，在 `设置 > Revenge > 插件` 打开“哔哩哔哩翻译”的插件设置，选择：
+
+- `Index-Translate-2B`
+- `Index-Translate-9B`
+- `Index-Translate-35B-A3B`（默认）
+
+选择自动保存，从下一次翻译开始生效，重启后仍保留。正在进行的请求不会切换模型。旧版本用户无需重新配置，默认继续使用 35B。
+
 ## 兼容范围
 
 - 面向 Revenge Manager 默认安装的 **Revenge Classic**，使用 Vendetta 插件兼容 API。
@@ -21,7 +31,7 @@ https://benchu985.github.io/revenge-bili-translate/
 ## 隐私与限制
 
 - 只在手动点击后请求 `https://index-translate.bilibili.com/v1/chat/completions`；不会自动扫描或批量翻译消息。
-- 使用官方默认 `Index-Translate-35B-A3B` 模型，无 API Key。
+- 默认使用 `Index-Translate-35B-A3B`，插件设置可切换 2B / 9B / 35B，无 API Key。
 - 不发送 Discord 令牌、作者、频道或消息 ID。代码、链接、提及、自定义表情被替换为占位符，不发到翻译接口。
 - 同时最多一个请求，30 秒超时，消息最多 6000 字符。关闭插件会取消请求。
 - 免费接口可能限流、停用或返回错误；没有承诺可用性或译文准确性。

@@ -4,9 +4,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const api = (await readFile("src/translate.js", "utf8")).replace(/^export /gm, "");
 const source = await readFile("src/plugin.js", "utf8");
-assert(source.startsWith('import { translate } from "./translate.js";\n'));
+const imports = 'import { MODEL, MODELS, translate } from "./translate.js";\n';
+assert(source.startsWith(imports));
 assert(source.includes("export default {"));
-const plugin = source.replace('import { translate } from "./translate.js";\n', "").replace("export default {", "return {");
+const plugin = source.replace(imports, "").replace("export default {", "return {");
 // 两个原生 JS 文件，无第三方依赖；输出是 Vendetta 加载器需要的可求值表达式。
 const bundle = `(() => {\n${api}\n${plugin}\n})()`;
 assert(!/^(?:import|export) /m.test(bundle));
