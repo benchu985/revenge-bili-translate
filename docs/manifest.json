@@ -1,0 +1,14 @@
+{
+  "name": "哔哩哔哩翻译",
+  "description": "长按消息翻译为简体中文。使用 Index-Translate，仅在本机弹窗显示译文。",
+  "authors": [
+    {
+      "name": "benchu985"
+    }
+  ],
+  "main": "index.js",
+  "vendetta": {
+    "icon": "ic_locale_24px"
+  },
+  "hash": "8149da9eb687bbbb722b48f6c66d6f08d892fc3fcd0adc69f8ed35ba1d0153d9"
+}

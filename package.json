@@ -1,0 +1,12 @@
+{
+  "name": "revenge-bili-translate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Revenge Classic 长按消息，使用哔哩哔哩 Index-Translate 翻译为简体中文",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm run build && npm test"
+  }
+}
