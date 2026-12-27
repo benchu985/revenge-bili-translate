@@ -12,8 +12,6 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
     let removed = 0;
     let requests = 0;
     const alerts = [], toasts = [], copied = [], warnings = [], timers = new Map();
-    const semanticText = { semantic: "TEXT_NORMAL" };
-    let themeColor = "#f2f3f5";
     let selectedState;
     function FormRadioRow() {}
     function Row() {}
@@ -44,13 +42,6 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
                     }
                 },
                 ReactNative: { ScrollView() {}, Text() {} },
-                stylesheet: { createThemedStyleSheet: sheet => {
-                    assert.equal(sheet.translation.color, semanticText);
-                    return { translation: {
-                        get color() { return themeColor; },
-                        fontSize: sheet.translation.fontSize
-                    } };
-                } },
                 clipboard: { setString: text => copied.push(text) }
             }
         },
@@ -63,8 +54,7 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
         ui: {
             components: { Forms: { FormRadioRow } },
             alerts: { showConfirmationAlert: options => alerts.push(options) },
-            toasts: { showToast: text => toasts.push(text) },
-            semanticColors: { TEXT_NORMAL: semanticText }
+            toasts: { showToast: text => toasts.push(text) }
         },
         plugin: { storage },
         logger: { error: text => warnings.push(text), warn: text => warnings.push(text) }
@@ -81,7 +71,6 @@ function runtime(fetchImpl = async () => ({ ok: true, json: async () => ({ choic
         return { tree: wrapped.default(), wrapped, original, args, promise };
     }
     return { plugin, menu, alerts, toasts, copied, storage, warnings, timers,
-        setThemeColor(color) { themeColor = color; },
         get removed() { return removed; }, get requests() { return requests; } };
 }
 
@@ -164,9 +153,9 @@ test("长按菜单加入中文按钮，只有同意后才联网，并可复制�
     assert.equal(rt.alerts[1].content.props.children[0].props.children[0], "你好");
     const textProps = rt.alerts[1].content.props.children[0].props;
     assert.equal(textProps.selectable, true);
-    assert.equal(textProps.style.color, "#f2f3f5", "深色主题应解析为浅色文字，不传递语义标记");
-    rt.setThemeColor("#313338");
-    assert.equal(textProps.style.color, "#313338", "切换浅色主题后应解析为深色文字");
+    assert.equal(textProps.style.color, "#f2f3f5", "文字必须使用实际浅色值，不能依赖主题标记或代理");
+    assert.equal(rt.alerts[1].content.props.style.backgroundColor, "#202225", "浅色文字必须搭配显式深色背景");
+    assert.equal(rt.alerts[1].content.props.contentContainerStyle.padding, 12);
     rt.alerts[1].onConfirm();
     assert.deepEqual(rt.copied, ["你好"]);
     assert.equal(rt.timers.size, 0);

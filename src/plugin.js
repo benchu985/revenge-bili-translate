@@ -4,9 +4,6 @@ const { metro, patcher, ui, plugin, logger, utils } = vendetta;
 const { React, ReactNative, clipboard } = metro.common;
 const { showConfirmationAlert } = ui.alerts;
 const { showToast } = ui.toasts;
-const styles = metro.common.stylesheet.createThemedStyleSheet({
-    translation: { color: ui.semanticColors.TEXT_NORMAL, fontSize: 16 }
-});
 let enabled = false;
 let unpatch;
 let activeRequest;
@@ -37,8 +34,13 @@ function Settings() {
 function showResult(text) {
     showConfirmationAlert({
         title: "哔哩哔哩翻译 · 简体中文",
-        content: React.createElement(ReactNative.ScrollView, { style: { maxHeight: 360 } },
-            React.createElement(ReactNative.Text, { selectable: true, style: styles.translation }, text)),
+        content: React.createElement(ReactNative.ScrollView, {
+            style: { maxHeight: 360, backgroundColor: "#202225", borderRadius: 8 },
+            contentContainerStyle: { padding: 12 }
+        }, React.createElement(ReactNative.Text, {
+            selectable: true,
+            style: { color: "#f2f3f5", fontSize: 16, lineHeight: 24 }
+        }, text)),
         confirmText: "复制译文",
         cancelText: "关闭",
         onConfirm: () => {
